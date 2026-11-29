@@ -16,9 +16,11 @@ import com.xjtu.toolbox.plugin.api.UiIconButtonNode
 import com.xjtu.toolbox.plugin.api.UiIconNode
 import com.xjtu.toolbox.plugin.api.UiKeyValueNode
 import com.xjtu.toolbox.plugin.api.UiNode
+import com.xjtu.toolbox.plugin.api.UiRichTextNode
 import com.xjtu.toolbox.plugin.api.UiRowNode
 import com.xjtu.toolbox.plugin.api.UiTextColor
 import com.xjtu.toolbox.plugin.api.UiTextNode
+import com.xjtu.toolbox.plugin.api.UiTextSpan
 import com.xjtu.toolbox.plugin.api.UiTextStyle
 import com.xjtu.toolbox.plugin.api.UiWeightNode
 import org.json.JSONObject
@@ -52,6 +54,7 @@ internal class HomePage(
                 infoCard(data),
                 actionButton(data),
                 entries(),
+                footer(),
             ),
             spacingDp = 14,
         )
@@ -66,6 +69,7 @@ internal class HomePage(
             "open_logs" -> open("logs")
             "open_settings" -> open("settings")
             "open_download" -> openDownload()
+            "open_repo" -> openUrl(REPO_URL)
         }
     }
 
@@ -181,7 +185,9 @@ internal class HomePage(
     }
 
     private fun actionButton(data: JSONObject?): UiNode {
-        val enabled = !busy && data != null
+        // 不在校园网里就没什么可登的，别让人点了白等
+        val offCampus = data?.optString("campus") == "off_campus"
+        val enabled = !busy && data != null && !offCampus
         return if (data?.optBoolean("online") == true) {
             UiButtonNode("注销", "logout", UiButtonStyle.Tonal, enabled = enabled, fillWidth = true)
         } else {
@@ -213,6 +219,23 @@ internal class HomePage(
 
     // ── 工具 ────────────────────────────────────────────────────────────────
 
+    /** 页面最底下那句说明：这插件只是个遥控器，本体是独立的 App。 */
+    private fun footer(): UiNode = UiRichTextNode(
+        spans = listOf(
+            UiTextSpan(
+                text = "这是遥控器插件，没有实际登录功能；本体在「校园网络助手」独立app内实现，",
+                color = UiTextColor.Secondary,
+            ),
+            UiTextSpan(
+                text = "点我跳转仓库下载",
+                color = UiTextColor.Primary,
+                actionId = "open_repo",
+            ),
+            UiTextSpan(text = "。麻烦给个Star喵~", color = UiTextColor.Secondary),
+        ),
+        style = UiTextStyle.Caption,
+    )
+
     /** 本体没装时跟在状态标题下面的一行小字，点了去 GitHub 的 latest 页下载。 */
     private fun downloadHint(): UiNode = UiTextNode(
         text = "没找到本体？去 GitHub 下载最新版",
@@ -224,8 +247,10 @@ internal class HomePage(
     private fun notInstalled(data: JSONObject?): Boolean =
         data?.optBoolean("ok") == false && data.optString("error") == "not_installed"
 
-    private fun openDownload() {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(DOWNLOAD_URL))
+    private fun openDownload() = openUrl(DOWNLOAD_URL)
+
+    private fun openUrl(url: String) {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { ctx.applicationContext.startActivity(intent) }
             .onFailure { ctx.toast("没有能打开链接的应用") }
@@ -243,6 +268,9 @@ internal class HomePage(
     private companion object {
         /** 直接落到 latest 页，省得他自己去翻 Release 列表。 */
         const val DOWNLOAD_URL = "https://github.com/Hz6826/CampusNetLoginAndroid/releases/latest"
+
+        /** 仓库主页，页面底部那句说明链到这儿。 */
+        const val REPO_URL = "https://github.com/Hz6826/CampusNetLoginAndroid"
     }
 
     private fun errorText(code: String): String = when (code) {

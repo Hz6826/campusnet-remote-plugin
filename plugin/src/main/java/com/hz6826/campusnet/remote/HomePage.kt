@@ -12,6 +12,7 @@ import com.xjtu.toolbox.plugin.api.UiButtonStyle
 import com.xjtu.toolbox.plugin.api.UiCardNode
 import com.xjtu.toolbox.plugin.api.UiColumnNode
 import com.xjtu.toolbox.plugin.api.UiGridNode
+import com.xjtu.toolbox.plugin.api.UiIconButtonNode
 import com.xjtu.toolbox.plugin.api.UiIconNode
 import com.xjtu.toolbox.plugin.api.UiKeyValueNode
 import com.xjtu.toolbox.plugin.api.UiNode
@@ -19,6 +20,7 @@ import com.xjtu.toolbox.plugin.api.UiRowNode
 import com.xjtu.toolbox.plugin.api.UiTextColor
 import com.xjtu.toolbox.plugin.api.UiTextNode
 import com.xjtu.toolbox.plugin.api.UiTextStyle
+import com.xjtu.toolbox.plugin.api.UiWeightNode
 import org.json.JSONObject
 
 /**
@@ -44,14 +46,15 @@ internal class HomePage(
 
     override fun render(): UiNode {
         val data = snapshot
-        val children = mutableListOf(
-            statusCard(data),
-            infoCard(data),
-            actionButton(data),
-            entries(),
+        return UiColumnNode(
+            children = listOf(
+                statusCard(data),
+                infoCard(data),
+                actionButton(data),
+                entries(),
+            ),
+            spacingDp = 14,
         )
-        if (notInstalled(data)) children += downloadHint()
-        return UiColumnNode(children = children, spacingDp = 14)
     }
 
     override fun onAction(actionId: String, value: String?) {
@@ -113,18 +116,28 @@ internal class HomePage(
         return UiCardNode(
             child = UiColumnNode(
                 children = listOf(
-                    UiTextNode(statusText, UiTextStyle.Title),
-                    UiRowNode(children = info, spacingDp = 6),
-                    UiTextNode(
-                        text = when {
-                            busy -> "处理中…"
-                            failed -> "重试"
-                            else -> "刷新并检测外网"
-                        },
-                        style = UiTextStyle.Caption,
-                        color = UiTextColor.Primary,
-                        actionId = if (busy) "" else "refresh",
+                    UiRowNode(
+                        children = listOf(
+                            UiWeightNode(
+                                weight = 1f,
+                                child = UiColumnNode(
+                                    children = listOfNotNull(
+                                        UiTextNode(statusText, UiTextStyle.Title),
+                                        if (notInstalled(data)) downloadHint() else null,
+                                    ),
+                                    spacingDp = 6,
+                                ),
+                            ),
+                            UiIconButtonNode(
+                                name = "refresh",
+                                actionId = "refresh",
+                                enabled = !busy,
+                                description = if (failed) "重试" else "刷新并检测外网",
+                            ),
+                        ),
+                        spacingDp = 8,
                     ),
+                    UiRowNode(children = info, spacingDp = 6),
                 ),
                 spacingDp = 10,
             ),
@@ -200,17 +213,12 @@ internal class HomePage(
 
     // ── 工具 ────────────────────────────────────────────────────────────────
 
-    /** 本体没装时附在页面最下面的一行小字，点了去 GitHub 的 latest 页下载。 */
-    private fun downloadHint(): UiNode = UiColumnNode(
-        children = listOf(
-            UiTextNode(
-                text = "没找到本体？去 GitHub 下载最新版",
-                style = UiTextStyle.Caption,
-                color = UiTextColor.Primary,
-                actionId = "open_download",
-            ),
-        ),
-        alignment = UiAlign.Center,
+    /** 本体没装时跟在状态标题下面的一行小字，点了去 GitHub 的 latest 页下载。 */
+    private fun downloadHint(): UiNode = UiTextNode(
+        text = "没找到本体？去 GitHub 下载最新版",
+        style = UiTextStyle.Caption,
+        color = UiTextColor.Primary,
+        actionId = "open_download",
     )
 
     private fun notInstalled(data: JSONObject?): Boolean =

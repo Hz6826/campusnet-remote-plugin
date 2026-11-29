@@ -1,6 +1,7 @@
 package com.hz6826.campusnet.remote
 
 import android.content.Intent
+import android.net.Uri
 import com.xjtu.toolbox.plugin.api.PluginContext
 import com.xjtu.toolbox.plugin.api.PluginPage
 import com.xjtu.toolbox.plugin.api.UiAlign
@@ -43,15 +44,14 @@ internal class HomePage(
 
     override fun render(): UiNode {
         val data = snapshot
-        return UiColumnNode(
-            children = listOf(
-                statusCard(data),
-                infoCard(data),
-                actionButton(data),
-                entries(),
-            ),
-            spacingDp = 14,
+        val children = mutableListOf(
+            statusCard(data),
+            infoCard(data),
+            actionButton(data),
+            entries(),
         )
+        if (notInstalled(data)) children += downloadHint()
+        return UiColumnNode(children = children, spacingDp = 14)
     }
 
     override fun onAction(actionId: String, value: String?) {
@@ -62,6 +62,7 @@ internal class HomePage(
             "open_login" -> open(null)
             "open_logs" -> open("logs")
             "open_settings" -> open("settings")
+            "open_download" -> openDownload()
         }
     }
 
@@ -199,6 +200,29 @@ internal class HomePage(
 
     // ── 工具 ────────────────────────────────────────────────────────────────
 
+    /** 本体没装时附在页面最下面的一行小字，点了去 GitHub 的 latest 页下载。 */
+    private fun downloadHint(): UiNode = UiColumnNode(
+        children = listOf(
+            UiTextNode(
+                text = "没找到本体？去 GitHub 下载最新版",
+                style = UiTextStyle.Caption,
+                color = UiTextColor.Primary,
+                actionId = "open_download",
+            ),
+        ),
+        alignment = UiAlign.Center,
+    )
+
+    private fun notInstalled(data: JSONObject?): Boolean =
+        data?.optBoolean("ok") == false && data.optString("error") == "not_installed"
+
+    private fun openDownload() {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(DOWNLOAD_URL))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { ctx.applicationContext.startActivity(intent) }
+            .onFailure { ctx.toast("没有能打开链接的应用") }
+    }
+
     private fun open(page: String?) {
         val intent = Intent()
             .setClassName(RemoteClient.PACKAGE, RemoteClient.MAIN_ACTIVITY)
@@ -206,6 +230,11 @@ internal class HomePage(
         if (page != null) intent.putExtra("page", page)
         runCatching { ctx.applicationContext.startActivity(intent) }
             .onFailure { ctx.toast("没找到「校园网络助手」") }
+    }
+
+    private companion object {
+        /** 直接落到 latest 页，省得他自己去翻 Release 列表。 */
+        const val DOWNLOAD_URL = "https://github.com/Hz6826/CampusNetLoginAndroid/releases/latest"
     }
 
     private fun errorText(code: String): String = when (code) {
